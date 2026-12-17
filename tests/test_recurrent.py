@@ -1,0 +1,37 @@
+import sys
+from pathlib import Path
+
+import torch
+import torch.nn as nn
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from layers import MyLSTM  # noqa: E402
+
+torch.manual_seed(0)
+TOL = 1e-5   # dopuszczalna różnica (błędy zaokrągleń)
+
+
+def same(a, b):
+    return torch.allclose(a, b, atol=TOL)
+
+
+# LSTM (vs PyTorch)
+def test_lstm_matches_pytorch():
+    my, ref = MyLSTM(8, 16), nn.LSTM(8, 16, batch_first=True)
+    with torch.no_grad():
+        ref.weight_ih_l0.copy_(my.W.weight); ref.bias_ih_l0.copy_(my.W.bias)
+        ref.weight_hh_l0.copy_(my.U.weight); ref.bias_hh_l0.zero_()   # nasz LSTM ma jeden bias, nie dwa
+    x = torch.randn(4, 30, 8)
+    outs, h = my(x)
+    outs_ref, (h_ref, _) = ref(x)
+    assert outs.shape == (4, 30, 16) and h.shape == (4, 16)
+    assert same(outs, outs_ref)      # stany h ze wszystkich kroków
+    assert same(h, h_ref[0])         # ostatni stan h
+
+
+if __name__ == "__main__":
+    tests = [f for name, f in dict(globals()).items() if name.startswith("test_")]
+    for t in tests:
+        t()
+        print(f"OK  {t.__name__}")
+    print(f"\nWszystkie testy ({len(tests)}) przeszły.")
