@@ -24,3 +24,28 @@ class MyLSTM(nn.Module):
             h = o * torch.tanh(c)                # o: ile pamięci pokazać na zewnątrz
             outs.append(h)
         return torch.stack(outs, dim=1), h
+
+
+class MyGRU(nn.Module):
+    """GRU krok po kroku (wersja z PyTorcha). Wejście i wyjście jak w MyLSTM."""
+
+    def __init__(self, d_in, d_h):
+        super().__init__()
+        self.d_h = d_h
+        self.Wx = nn.Linear(d_in, 3 * d_h)       # wejście x -> (r, z, n)
+        self.Uh = nn.Linear(d_h, 3 * d_h)        # poprzedni stan h -> (r, z, n)
+
+    def forward(self, x):
+        B, L, _ = x.shape
+        h = x.new_zeros(B, self.d_h)
+        Wx = self.Wx(x)
+        outs = []
+        for t in range(L):
+            xr, xz, xn = Wx[:, t].chunk(3, dim=-1)
+            hr, hz, hn = self.Uh(h).chunk(3, dim=-1)
+            r = torch.sigmoid(xr + hr)           # reset: ile przeszłości użyć w kandydacie
+            z = torch.sigmoid(xz + hz)           # update: ile starego stanu zachować
+            n = torch.tanh(xn + r * hn)          # kandydat na nowy stan
+            h = (1 - z) * n + z * h              # mieszanka nowego i starego
+            outs.append(h)
+        return torch.stack(outs, dim=1), h

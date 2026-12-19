@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from layers import MyLSTM  # noqa: E402
+from layers import MyGRU, MyLSTM  # noqa: E402
 
 torch.manual_seed(0)
 TOL = 1e-5   # dopuszczalna różnica (błędy zaokrągleń)
@@ -27,6 +27,20 @@ def test_lstm_matches_pytorch():
     assert outs.shape == (4, 30, 16) and h.shape == (4, 16)
     assert same(outs, outs_ref)      # stany h ze wszystkich kroków
     assert same(h, h_ref[0])         # ostatni stan h
+
+
+# GRU (vs PyTorch)
+def test_gru_matches_pytorch():
+    my, ref = MyGRU(8, 16), nn.GRU(8, 16, batch_first=True)
+    with torch.no_grad():
+        ref.weight_ih_l0.copy_(my.Wx.weight); ref.bias_ih_l0.copy_(my.Wx.bias)
+        ref.weight_hh_l0.copy_(my.Uh.weight); ref.bias_hh_l0.copy_(my.Uh.bias)
+    x = torch.randn(4, 30, 8)
+    outs, h = my(x)
+    outs_ref, h_ref = ref(x)
+    assert outs.shape == (4, 30, 16) and h.shape == (4, 16)
+    assert same(outs, outs_ref)
+    assert same(h, h_ref[0])
 
 
 if __name__ == "__main__":
