@@ -1,9 +1,11 @@
 from .base import CNNBackbone, Forecaster
 from .cnn import CNN
+from .recurrent import CNN_LSTM
 from .tcn import TCN
 
 MODELS = {
     "CNN": CNN,
+    "CNN-LSTM": CNN_LSTM,
     "TCN": TCN,
 }
 
@@ -16,4 +18,4 @@ def count_params(model):
     return sum(p.numel() for p in model.parameters())
 
 
-__all__ = ["Forecaster", "CNNBackbone", "CNN", "TCN", "MODELS", "build_model", "count_params"]
+__all__ = ["Forecaster", "CNNBackbone", "CNN", "CNN_LSTM", "TCN", "MODELS", "build_model", "count_params"]

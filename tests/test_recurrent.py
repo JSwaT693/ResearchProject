@@ -6,6 +6,7 @@ import torch.nn as nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from layers import MyGRU, MyLSTM  # noqa: E402
+from models import build_model, count_params  # noqa: E402
 
 torch.manual_seed(0)
 TOL = 1e-5   # dopuszczalna różnica (błędy zaokrągleń)
@@ -41,6 +42,19 @@ def test_gru_matches_pytorch():
     assert outs.shape == (4, 30, 16) and h.shape == (4, 16)
     assert same(outs, outs_ref)
     assert same(h, h_ref[0])
+
+
+# modele
+def test_cnn_lstm_shape():
+    for L, H in ((48, 12), (96, 24), (168, 48)):
+        x = torch.randn(3, L, 7)
+        assert build_model("CNN-LSTM", 7, L, H)(x).shape == (3, H)
+
+
+def test_cnn_lstm_param_count():
+    # stan h ma 64 liczby niezależnie od L, więc długość okna nie zmienia liczby parametrów
+    assert count_params(build_model("CNN-LSTM", 7, 96, 24)) == 48_344
+    assert count_params(build_model("CNN-LSTM", 7, 336, 24)) == 48_344
 
 
 if __name__ == "__main__":
