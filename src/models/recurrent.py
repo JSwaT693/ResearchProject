@@ -1,17 +1,20 @@
 import torch.nn as nn
 
-from layers import MyLSTM
+from layers import MyGRU, MyLSTM
 
 from .base import CNNBackbone, Forecaster
 
 
-class CNN_LSTM(Forecaster):
-    """Trzon CNN -> LSTM -> ostatni stan h -> Linear -> H wartości."""
+class CNN_RNN(Forecaster):
+    """Trzon CNN -> LSTM albo GRU -> ostatni stan h -> Linear -> H wartości.
 
-    def __init__(self, n_features, L, H, channels=64, hidden=64, dropout=0.1):
+    CNN-LSTM i CNN-GRU to ta sama klasa, różni się tylko warstwa rekurencyjna (parametr rnn).
+    """
+
+    def __init__(self, n_features, L, H, rnn="LSTM", channels=64, hidden=64, dropout=0.1):
         super().__init__()
         self.backbone = CNNBackbone(n_features, channels, dropout=dropout)
-        self.rnn = MyLSTM(channels, hidden)
+        self.rnn = MyLSTM(channels, hidden) if rnn == "LSTM" else MyGRU(channels, hidden)
         self.drop = nn.Dropout(dropout)
         self.head = nn.Linear(hidden, H)
 

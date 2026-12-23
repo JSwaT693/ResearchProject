@@ -45,16 +45,23 @@ def test_gru_matches_pytorch():
 
 
 # modele
-def test_cnn_lstm_shape():
+def test_cnn_rnn_shape():
     for L, H in ((48, 12), (96, 24), (168, 48)):
         x = torch.randn(3, L, 7)
-        assert build_model("CNN-LSTM", 7, L, H)(x).shape == (3, H)
+        for name in ("CNN-LSTM", "CNN-GRU"):
+            assert build_model(name, 7, L, H)(x).shape == (3, H)
 
 
-def test_cnn_lstm_param_count():
+def test_cnn_rnn_param_count():
     # stan h ma 64 liczby niezależnie od L, więc długość okna nie zmienia liczby parametrów
-    assert count_params(build_model("CNN-LSTM", 7, 96, 24)) == 48_344
-    assert count_params(build_model("CNN-LSTM", 7, 336, 24)) == 48_344
+    for L in (96, 336):
+        assert count_params(build_model("CNN-LSTM", 7, L, 24)) == 48_344
+        assert count_params(build_model("CNN-GRU", 7, L, 24)) == 40_280
+
+
+def test_cnn_rnn_picks_right_layer():
+    assert isinstance(build_model("CNN-LSTM", 7, 96, 24).rnn, MyLSTM)
+    assert isinstance(build_model("CNN-GRU", 7, 96, 24).rnn, MyGRU)
 
 
 if __name__ == "__main__":
