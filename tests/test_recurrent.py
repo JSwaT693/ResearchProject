@@ -64,6 +64,42 @@ def test_cnn_rnn_picks_right_layer():
     assert isinstance(build_model("CNN-GRU", 7, 96, 24).rnn, MyGRU)
 
 
+
+# zachowanie
+def test_rnn_does_not_see_future():
+    """Zmieniamy wejście od kroku 30. Stany h dla kroków 0..29 nie mogą się zmienić."""
+    for layer in (MyLSTM(8, 16), MyGRU(8, 16)):
+        xa = torch.randn(2, 50, 8)
+        xb = xa.clone()
+        xb[:, 30:] += 1.0
+        ya, yb = layer(xa)[0], layer(xb)[0]
+        assert torch.equal(ya[:, :30], yb[:, :30])        # przeszłość bez zmian
+        assert not torch.allclose(ya[:, 30:], yb[:, 30:])  # przyszłość się zmienia
+
+
+def test_last_state_is_last_step():
+    for layer in (MyLSTM(8, 16), MyGRU(8, 16)):
+        outs, h = layer(torch.randn(2, 30, 8))
+        assert torch.equal(h, outs[:, -1])
+
+
+def test_forecast_depends_on_whole_window():
+    """Model widzi tylko ostatni stan h, ale ten stan pamięta całe okno: każda godzina wpływa na prognozę."""
+    for name in ("CNN-LSTM", "CNN-GRU"):
+        m = build_model(name, 7, 96, 24).double().eval()
+        x = torch.randn(1, 96, 7, dtype=torch.double, requires_grad=True)
+        m(x).sum().backward()
+        assert (x.grad[0].abs().sum(-1) > 0).all()
+
+
+def test_forecaster_follows_level_shift():
+    """Przesunięcie całego okna o c przesuwa prognozę o c (normalizacja względem ostatniej godziny)."""
+    x = torch.randn(4, 96, 7)
+    for name in ("CNN-LSTM", "CNN-GRU"):
+        m = build_model(name, 7, 96, 24).eval()
+        assert same(m(x + 3.0), m(x) + 3.0)
+
+
 if __name__ == "__main__":
     tests = [f for name, f in dict(globals()).items() if name.startswith("test_")]
     for t in tests:
